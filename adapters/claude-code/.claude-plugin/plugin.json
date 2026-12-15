@@ -1,0 +1,5 @@
+{
+  "name": "goal-tools",
+  "version": "2.0.0",
+  "description": "Session goals with a native Stop hook"
+}

@@ -1,0 +1,5 @@
+[mcp_servers.goal-tools]
+command = "node"
+args = ["/absolute/path/to/codex/mcp-server.mjs"]
+# Set cwd to your project if the client launches from another directory.
+# cwd = "/absolute/path/to/project"

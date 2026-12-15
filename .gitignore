@@ -1,7 +1,8 @@
 node_modules/
-.env
-.env.*
+.env*
 *.log
-npm-debug.log*
 .DS_Store
 Thumbs.db
+dist/
+.goal-tools/
+*.tgz

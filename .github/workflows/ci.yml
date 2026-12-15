@@ -1,0 +1,22 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [20, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+      - run: node scripts/package-adapters.mjs
+      - run: node --test
+        working-directory: dist/dsh
+      - run: node --input-type=module -e "import './dist/opencode/index.mjs'"
+      - run: node --test tests/mcp.test.mjs
+        env:
+          PACKAGED: '1'

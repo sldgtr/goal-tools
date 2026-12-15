@@ -1,171 +1,45 @@
-# t3-goal-tools
+# Goal Tools
 
-[English](#english) | [中文](#中文)
+A session goal toolkit for OpenCode, Codex, Claude Code and DeepSeek Harness (DSH). Node.js 20+, MIT. No npm dependencies. [中文安装说明](#中文安装说明)
 
----
+Run `node scripts/package-adapters.mjs` from this checkout. Install **one complete directory** from `dist/` per client. Source adapters share `packages/core/` and cannot be copied alone. Run `node --test` to check the implementation.
 
-## English
+### OpenCode
+Use a version exposing `ctx.tool.transform` and the built-in `/goal` command. Put the absolute file URL of `dist/opencode/index.mjs` in the `plugin` array of your OpenCode configuration, e.g. `{"plugin":["file:///path/to/dist/opencode/index.mjs"]}`. Reload and call `goal_status`. The native judge owns continuation and completion. Deadline actions require an exact objective match in the English “Goal active” status. Manual replacement with identical text is indistinguishable.
 
-A small OpenCode plugin that gives the model tool-level control over OpenCode's native `/goal` loop. Normally only the user can type `/goal`; this plugin exposes the same capability as tools so an assistant can set, inspect, pause, resume, and clear the goal itself.
+### Codex
+Merge `dist/codex/config.toml.example` into `~/.codex/config.toml`, adjusting the absolute server path and project working directory. Copy `dist/codex/SKILL.md` to `.agents/skills/goal/SKILL.md` in the project or add its instructions to `AGENTS.md`. Restart the session and invoke the goal skill.
 
-It deliberately does **not** implement a second goal loop or a separate goal store. Every tool delegates to the built-in `goal` command through `ctx.session.command`, so OpenCode's goal judge, continued turns, pause/resume/clear behavior, and T3 Code's goal indicator all keep working exactly as before.
+The stdio MCP server stores goals, evidence and deadlines across turns. **This integration has no client-side Stop hook.** It cannot initiate a turn or interrupt a running command. Check `goal_status` before work and record `goal_checkpoint` with string `progress` and optional string `evidence` after milestones. Each checkpoint consumes a round. Use a distinct stable `session_id` per conversation. Fallback order is GOAL_SESSION_ID, CODEX_THREAD_ID, then a shared “default” within the workspace.
 
-### Features
+### Claude Code
+Run `claude --plugin-dir "/absolute/path/to/dist/claude-code"` from the project. Invoke `/goal-tools:goal` with your objective. Keep Node on PATH. The skill passes the current Claude session ID to the MCP server. If CLAUDE_SESSION_ID is exported, it takes precedence. The server and Stop hook must use the same project root (CLAUDE_PROJECT_DIR, then GOAL_WORKSPACE, then working directory).
 
-- Model-callable goal control without copy-pasting `/goal ...` prompts.
-- Easy reset: `goal_set` replaces the current goal; `goal_clear` removes it.
-- Optional deadlines: `goal_set` accepts `ends_at` (ISO 8601) or `max_minutes`, and either clears or pauses the goal when the deadline passes.
-- Deadline state is tracked per session and reported by `goal_status`.
-- Backed entirely by the native goal loop; no extra state machine.
+The Node Stop hook blocks exit while active, including repeated Stop events. Each block consumes one round. A cap of two allows two continuation requests, then pauses at the next Stop. Explicit checkpoints also count. Use a finite limit to prevent indefinite continuation. Missing or unreadable state allows exit. No bash or jq script is required.
 
-### Tools
+### DSH
+Install `dist/dsh` as described in the [native plugin guide](adapters/dsh/README.en.md). The Cordis adapter delegates to the host GoalService and uses the live agent revision. The host controls goal rounds.
 
-| Tool | Description |
-| --- | --- |
-| `goal_set` | Set or replace the session's goal. Required: `objective` (max 4000 characters). Optional: `ends_at`, `max_minutes` (max 10080, i.e. 7 days), `on_deadline` (`clear` default, or `pause`). |
-| `goal_status` | Read the current goal status, objective, rounds, reason, and any deadline scheduled by this plugin. |
-| `goal_pause` | Pause the goal. Continued turns stop, but the objective is kept for `goal_resume`. |
-| `goal_resume` | Resume a paused goal. |
-| `goal_clear` | Clear the goal completely. This stops the loop and removes the objective. |
+### Contracts and storage
+All adapters expose `goal_set`, `goal_status`, `goal_pause`, `goal_resume`, `goal_clear`. DSH and MCP also expose `goal_complete`. Only MCP exposes `goal_checkpoint`.
 
-### Installation
-
-The plugin is a user-level OpenCode plugin. Copy this directory to your OpenCode plugin directory:
-
-```bash
-# macOS / Linux
-~/.config/opencode/plugin/t3-goal-tools/
-```
-
-```powershell
-# Windows PowerShell
-$env:USERPROFILE\.config\opencode\plugin\t3-goal-tools\
-```
-
-The installed directory should look like:
-
-```text
-t3-goal-tools/
-  index.js
-  package.json    # {"name":"t3-goal-tools","type":"module", ...}
-```
-
-After installation, OpenCode's file watcher reloads plugins automatically, and new sessions receive the tools. If an existing session has already cached its tool list, start a new session/thread or restart the provider session.
-
-### Example Tool Call
-
-When a task should continue until a condition is met, the model can call `goal_set` directly:
+Example arguments to `goal_set`
 
 ```json
-{
-  "objective": "Finish refactoring X; done when the test suite passes and the diff has been reviewed",
-  "max_minutes": 60,
-  "on_deadline": "pause"
-}
+{"objective":"Fix the parser and verify the regression suite","max_minutes":30,"on_deadline":"pause","max_rounds":8}
 ```
 
-When the deadline is reached, the plugin invokes the native `/goal clear` (default) or `/goal pause`. Native goal state events still update the goal indicator in T3 Code, and the deadline text is returned by `goal_status`.
+Omit max_rounds on OpenCode. Use 1–4000 characters and at most one deadline, either a positive number of minutes or an ISO ends_at timestamp with timezone, within seven days. Default expiry clears the goal. Manual pause cancels the deadline. Resume does not reinstate it. Set again to renew a cap or deadline.
 
-### OpenCode Compatibility Notes
+OpenCode and DSH timers live in memory and are lost on plugin unload. MCP checks time at tool calls and Claude Stop events. MCP writes plaintext `.goal-tools/state.json` atomically under the workspace. Keep this directory out of version control and store no secrets in objectives or evidence. If a forced termination leaves `state.json.lock`, confirm no writer is running before removing the empty lock directory.
 
-- Requires **OpenCode >= 2.2.5** with the native `goal` session command. It relies on `ctx.session.command({ sessionID, name: "goal", text })`, the `ctx.tool.transform` plugin API, and tool option `codemode: true`.
-- The plugin reads goal status by sending a bare `/goal` and parsing the command's response/error text. If OpenCode changes those messages significantly, `goal_status` output may need adjustment.
-- Deadline timers live in the OpenCode server process memory. If the server restarts, pending timers are lost; however, the native goal itself is paused on restart, so it cannot silently keep running without a timer.
-- If the Permission mode in your client asks for approval when a new tool appears, the first call may prompt once. After approval, calls follow the session's normal policy.
-- `objective` cannot be exactly `pause`, `resume`, or `clear`, because those words are reserved by the native command.
+## 中文安装说明
 
-### Verification and Uninstall
+需要 Node.js 20 或更高版本，无需安装 npm 依赖。在仓库根目录运行 `node scripts/package-adapters.mjs`，再按客户端选用 `dist/` 下的完整子目录。源码依赖共享核心，单独复制源码适配器会缺文件。
 
-- Syntax check: `node --check index.js` (the package is ESM via `"type": "module"`).
-- Inspect OpenCode logs for `t3-goal-tools` or `loading plugin`:
-  - macOS / Linux: `~/.local/share/opencode/log/opencode.log`
-  - Windows: `$env:USERPROFILE\.local\share\opencode\log\opencode.log`
-- Uninstall: delete the `t3-goal-tools` directory under `~/.config/opencode/plugin/`. The native `/goal` command is unaffected.
+- **OpenCode** 在配置的 `plugin` 数组加入 `dist/opencode/index.mjs` 的绝对文件 URL，重载后调用 `goal_status`。需要宿主提供原生 `/goal` 和工具注册接口。宿主负责续跑和判定完成。到期前会核对英文状态及完整目标，同文案手动替换无法区分。
+- **Codex** 把 `dist/codex/config.toml.example` 合并到 `~/.codex/config.toml`，改好服务器绝对路径和项目工作目录。将同目录的 `SKILL.md` 放到项目的 `.agents/skills/goal/SKILL.md`，也可把执行规则写入 `AGENTS.md`。重开会话后使用 goal 技能。此接入没有客户端 Stop 钩子，MCP 只负责跨轮保存目标、证据与期限，不能自行发起下一轮。每次工作前调用 `goal_status`，每个里程碑用 `goal_checkpoint` 提交进展和证据。每次检查点计一轮。建议每个会话固定传不同的 `session_id`，否则按 GOAL_SESSION_ID、CODEX_THREAD_ID、工作区共享 default 的顺序取值。
+- **Claude Code** 在项目中运行 `claude --plugin-dir "打包后 claude-code 目录的绝对路径"`，用 `/goal-tools:goal` 设置目标。技能会传入会话 ID，服务与钩子应使用相同的项目根目录。Node Stop 钩子每阻止一次退出计一轮，重复触发也计数。手动检查点也占轮数。达到上限、暂停、清除、完成或到期时放行。状态不可读时放行。建议明确设置轮数上限。
+- **DSH** 按[原生插件说明](adapters/dsh/README.md)安装 `dist/dsh`。原生 GoalService 负责目标、版本和轮次。
 
-### License
-
-MIT. See [LICENSE](LICENSE).
-
----
-
-## 中文
-
-给 OpenCode 加一组模型可调用的 `/goal` 控制工具。原本只有用户能手动输入 `/goal`，装了这个插件后，模型可以自己设置、查看、暂停、继续和清空 goal。
-
-插件**不会**另起一套 goal 循环或单独保存状态：每个工具都通过 `ctx.session.command` 调用 OpenCode 自带的 `goal` 命令。因此 OpenCode 的 goal 评审器、续跑、暂停/继续/清空行为，以及 T3 Code 侧栏的 Goal 状态都保持不变。
-
-### 功能特性
-
-- 模型可以直接设置或替换 goal，不用再生成一段提示词让用户手动复制粘贴。
-- 重置简单：`goal_set` 直接替换旧 goal，`goal_clear` 一键清空。
-- 可选截止时间：`goal_set` 支持 `ends_at`（ISO 8601 时间）或 `max_minutes`（分钟），到点自动 clear 或 pause。
-- 每个会话的 deadline 状态由插件记录，并在 `goal_status` 中返回。
-- 底层完全复用原生 goal 循环，不引入多余状态。
-
-### 工具
-
-| 工具 | 说明 |
-| --- | --- |
-| `goal_set` | 设置或替换当前会话的 goal。必填 `objective`（最多 4000 字符）；可选 `ends_at`、`max_minutes`（最大 10080，即 7 天）和 `on_deadline`（默认 `clear`，可选 `pause`）。 |
-| `goal_status` | 读取当前 goal 的状态、objective、rounds、reason，以及本插件记录的 deadline。 |
-| `goal_pause` | 暂停 goal：停止继续运行回合，但保留 objective，可用 `goal_resume` 恢复。 |
-| `goal_resume` | 继续一个已暂停的 goal。 |
-| `goal_clear` | 彻底清空 goal，停止循环并移除 objective。 |
-
-### 安装
-
-这是一个 OpenCode 用户级插件。把本目录复制到 OpenCode 的插件目录：
-
-```bash
-# macOS / Linux
-~/.config/opencode/plugin/t3-goal-tools/
-```
-
-```powershell
-# Windows PowerShell
-$env:USERPROFILE\.config\opencode\plugin\t3-goal-tools\
-```
-
-安装后的目录结构：
-
-```text
-t3-goal-tools/
-  index.js
-  package.json    # {"name":"t3-goal-tools","type":"module", ...}
-```
-
-安装后 OpenCode 的文件监视会自动重新加载插件，新会话会拿到这些工具。如果旧会话已经缓存了工具列表，请新开一个会话/线程，或重启 provider session。
-
-### 调用示例
-
-当任务需要“持续做到某个条件”时，模型应直接调用 `goal_set`，例如：
-
-```json
-{
-  "objective": "把 X 重构完；完成证据是测试全绿且 diff 已检查",
-  "max_minutes": 60,
-  "on_deadline": "pause"
-}
-```
-
-到期后插件会调用原生 `/goal clear`（默认）或 `/goal pause`。T3 Code 中的 Goal 状态仍会随原生事件更新，deadline 信息会出现在 `goal_status` 的返回文本里。
-
-### OpenCode 兼容性说明
-
-- 需要 **OpenCode >= 2.2.5**，并使用原生 `goal` 会话命令。插件依赖 `ctx.session.command({ sessionID, name: "goal", text })`、`ctx.tool.transform` 插件 API 以及工具的 `codemode: true` 选项。
-- 插件通过发送不带参数的 `/goal` 并解析命令的返回/报错文本来读取 goal 状态。如果 OpenCode 大幅修改这些提示文本，`goal_status` 的输出可能需要同步调整。
-- deadline 定时器保存在 OpenCode 服务进程内存中，服务重启后会丢失；不过原生 goal 在重启后本来就会暂停，所以不会出现“以为还在跑”的情况。
-- 如果客户端权限模式要求确认新工具，第一次调用可能弹一次批准；批准后按会话策略执行。
-- `objective` 不能恰好是 `pause`、`resume` 或 `clear`，这些词被原生命令保留。
-
-### 验证与卸载
-
-- 语法检查：`node --check index.js`（已通过 `"type": "module"` 声明为 ESM）。
-- 查看 OpenCode 日志，搜索 `t3-goal-tools` 或 `loading plugin`：
-  - macOS / Linux：`~/.local/share/opencode/log/opencode.log`
-  - Windows：`$env:USERPROFILE\.local\share\opencode\log\opencode.log`
-- 卸载：删除 `~/.config/opencode/plugin/` 下的 `t3-goal-tools` 整个目录即可，不影响原生 `/goal`。
-
-### 许可证
-
-MIT，详见 [LICENSE](LICENSE)。
+设置示例见上方 JSON，OpenCode 需去掉 max_rounds。目标为 1 至 4000 个字符，期限在七天内，带时区的 ends_at 和 max_minutes 二选一。到期默认清除，也可选 pause。主动暂停会撤销期限，恢复后需另设期限。OpenCode 和 DSH 的计时器随插件卸载失效。MCP 在工具调用时检查到期，Claude 在停止时也检查。状态以明文保存在工作区 `.goal-tools/state.json`，请忽略该目录，目标和证据中不要写入敏感信息。异常终止后如残留空锁目录 `state.json.lock`，确认没有写入进程后再移除。

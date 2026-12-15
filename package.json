@@ -1,26 +1,30 @@
 {
-  "name": "t3-goal-tools",
-  "version": "1.0.0",
-  "description": "OpenCode plugin exposing the native /goal loop as model-callable tools: goal_set, goal_status, goal_pause, goal_resume, and goal_clear.",
+  "name": "goal-tools",
+  "version": "2.0.0",
+  "description": "Session goals for OpenCode, Codex, Claude Code and DSH",
   "type": "module",
   "main": "index.js",
   "license": "MIT",
-  "scripts": {
-    "check": "node --check index.js"
-  },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/package-adapters.mjs"
   },
   "files": [
     "index.js",
-    "README.md",
-    "LICENSE"
+    "adapters",
+    "packages",
+    "scripts",
+    "tests"
   ],
   "keywords": [
-    "opencode",
     "opencode-plugin",
+    "mcp",
     "goal",
-    "autonomous-loop",
-    "t3-code"
+    "claude-code",
+    "codex",
+    "dsh"
   ]
 }
