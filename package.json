@@ -1,0 +1,26 @@
+{
+  "name": "t3-goal-tools",
+  "version": "1.0.0",
+  "description": "OpenCode plugin exposing the native /goal loop as model-callable tools: goal_set, goal_status, goal_pause, goal_resume, and goal_clear.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "scripts": {
+    "check": "node --check index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "goal",
+    "autonomous-loop",
+    "t3-code"
+  ]
+}
