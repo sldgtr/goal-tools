@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { realpathSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -122,8 +122,17 @@ test('a hook releases an open stdin pipe without waiting forever', {timeout:8000
 test('generated MCP and hooks run local code from a shell-sensitive checkout', t => {
   const {cwd,state} = fixture(t)
   const root = join(cwd,"工具 & $(echo injected) ' %PATH% ! #")
+  // On Windows, Node 22 cpSync can corrupt a non-ASCII destination.
+  function copyTree(src, dest) {
+    mkdirSync(dest,{recursive:true})
+    for (const entry of readdirSync(src,{withFileTypes:true})) {
+      const from = join(src,entry.name), to = join(dest,entry.name)
+      if (entry.isDirectory()) copyTree(from,to)
+      else writeFileSync(to,readFileSync(from))
+    }
+  }
   for (const dir of ['bin','packages','adapters'])
-    cpSync(new URL('../'+dir+'/',import.meta.url),join(root,dir),{recursive:true})
+    copyTree(fileURLToPath(new URL('../'+dir+'/',import.meta.url)),join(root,dir))
   const cli = join(root,'bin','goal-tools.mjs')
   const options = {cwd,encoding:'utf8',timeout:5000,windowsHide:true,
     env:{...process.env,HOME:cwd,USERPROFILE:cwd,GOAL_WORKSPACE:cwd,GOAL_SESSION_ID:'default'}}
