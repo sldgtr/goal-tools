@@ -1,10 +1,20 @@
 # Goal Tools
 
+[![CI](https://github.com/sldgtr/goal-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/sldgtr/goal-tools/actions/workflows/ci.yml)
+
 [English](README.md) · Node.js 20+ · MIT · 零运行时依赖
 
 给编程助手设一个明确目标。它提前收工时，钩子可以要求继续。连续几次没有新进展，就暂停目标、放行退出。检查点会保存在本地，支持上下文压缩的客户端还可以在压缩后找回进度。
 
 ![Goal Tools 续跑钩子与空转熔断实录演示](./assets/demo.gif)
+
+## 从源码试用（Node.js 20 以上，无需安装依赖）
+
+~~~sh
+git clone --depth 1 https://github.com/sldgtr/goal-tools.git
+cd goal-tools
+node bin/goal-tools.mjs --help
+~~~
 
 ## 快速上手
 

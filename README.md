@@ -1,10 +1,20 @@
 # Goal Tools
 
+[![CI](https://github.com/sldgtr/goal-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/sldgtr/goal-tools/actions/workflows/ci.yml)
+
 [简体中文](README.zh-CN.md) · Node.js 20+ · MIT · Zero runtime dependencies
 
 Keep an agent working toward an explicit goal. If it tries to finish repeatedly without recording progress, let it stop. Checkpoints survive restarts and supported hosts can restore context after compaction.
 
 ![Goal Tools stop-hook continuation and stagnation circuit breaker demo](./assets/demo.gif)
+
+## Run from source with Node.js 20+ (no npm install required)
+
+~~~sh
+git clone --depth 1 https://github.com/sldgtr/goal-tools.git
+cd goal-tools
+node bin/goal-tools.mjs --help
+~~~
 
 ## Quick start
 
