@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { realpathSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { GoalStateStore } from '../packages/core/state.mjs'
 
 function fixture(t) {
-  const cwd = mkdtempSync(join(tmpdir(),'goals & spaces-'))
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(),'goals & spaces-')))
   t.after(() => rmSync(cwd,{recursive:true,force:true}))
   const cli = fileURLToPath(new URL('../bin/goal-tools.mjs',import.meta.url))
   function run(args,input,code=0) {
