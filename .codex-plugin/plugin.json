@@ -1,0 +1,8 @@
+{
+  "name": "goal-tools",
+  "version": "3.0.0",
+  "description": "Bounded workspace goals, stagnation circuit breaker, and compact context recovery.",
+  "skills": "./adapters/codex/skills/",
+  "hooks": "./.codex-plugin/hooks.json",
+  "mcpServers": "./.mcp.json"
+}

@@ -1,22 +1,54 @@
 name: test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [20, 24]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # Reuse one hosted runner per OS to reduce macOS queue pressure.
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
-      - run: node --test
-      - run: node scripts/package-adapters.mjs
-      - run: node --test
+          node-version: 20
+      - name: Test Node 20
+        run: npm test
+      - run: npm run build
+      - run: node --test tests/dsh-goal.test.mjs
         working-directory: dist/dsh
       - run: node --input-type=module -e "import './dist/opencode/index.mjs'"
       - run: node --test tests/mcp.test.mjs
         env:
           PACKAGED: '1'
+      - run: npm pack --dry-run
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test Node 22
+        run: npm test
+      - run: npm run build
+      - run: node --test tests/dsh-goal.test.mjs
+        working-directory: dist/dsh
+      - run: node --input-type=module -e "import './dist/opencode/index.mjs'"
+      - run: node --test tests/mcp.test.mjs
+        env:
+          PACKAGED: '1'
+      - run: npm pack --dry-run
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test Node 24
+        run: npm test
+      - run: npm run build
+      - run: node --test tests/dsh-goal.test.mjs
+        working-directory: dist/dsh
+      - run: node --input-type=module -e "import './dist/opencode/index.mjs'"
+      - run: node --test tests/mcp.test.mjs
+        env:
+          PACKAGED: '1'
+      - run: npm pack --dry-run

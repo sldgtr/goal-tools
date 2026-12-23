@@ -1,7 +1,7 @@
 {
-  "name": "goal-tools",
-  "version": "2.0.0",
-  "description": "Session goals for OpenCode, Codex, Claude Code and DSH",
+  "name": "@sldgtr/goal-tools",
+  "version": "3.0.0",
+  "description": "Persistent workspace goals, bounded stop hooks and native agent adapters",
   "type": "module",
   "main": "index.js",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test tests/core.test.mjs tests/mcp.test.mjs tests/dsh-goal.test.mjs tests/opencode.test.mjs tests/v3.test.mjs",
     "build": "node scripts/package-adapters.mjs"
   },
   "files": [
@@ -17,7 +17,14 @@
     "adapters",
     "packages",
     "scripts",
-    "tests"
+    "tests",
+    "bin",
+    "assets/demo.gif",
+    ".codex-plugin",
+    ".mcp.json",
+    "server.json",
+    "SECURITY.md",
+    "README.zh-CN.md"
   ],
   "keywords": [
     "opencode-plugin",
@@ -26,5 +33,17 @@
     "claude-code",
     "codex",
     "dsh"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "goal-tools": "./bin/goal-tools.mjs",
+    "goal-tools-mcp": "./bin/goal-tools-mcp.mjs"
+  },
+  "mcpName": "io.github.sldgtr/goal-tools",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sldgtr/goal-tools.git"
+  }
 }

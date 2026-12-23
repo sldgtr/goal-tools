@@ -1,0 +1,8 @@
+{
+  "name": "goal-tools",
+  "version": "3.0.0",
+  "description": "Bounded workspace goals and compact recovery",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json"
+}

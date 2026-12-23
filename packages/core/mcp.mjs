@@ -13,9 +13,9 @@ export function serve(claude = false) {
     clear:'Remove the goal and its checkpoints.'
   }
   const tools = Object.entries(definitions).map(([action,description]) => {
-    const properties = action === 'set' ? {...fields} : action === 'checkpoint'
+    const properties = action === 'set' ? {...fields, max_stagnant_stops:{type:'integer',default:3}} : action === 'checkpoint'
       ? { progress:{type:'string'}, evidence:{type:'string'} } : {}
-    properties.session_id = { type:'string', description:claude ? 'Current Claude session ID from the goal skill' : 'Stable session key if no environment ID is supplied' }
+    properties.session_id = { type:'string', description:claude ? 'Current Claude session ID from the goal skill' : 'Omit for workspace hooks. Only set for a dedicated session or a subagent ID.' }
     const required = action === 'set' ? ['objective'] : action === 'checkpoint' ? ['progress'] : []
     if (claude && !process.env.CLAUDE_SESSION_ID) required.push('session_id')
     return {name:'goal_' + action, description, inputSchema:schema(properties,required)}
@@ -25,7 +25,7 @@ export function serve(claude = false) {
       case 'initialize': {
         const versions = ['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
         return {protocolVersion:versions.includes(params.protocolVersion) ? params.protocolVersion : versions[0],
-          capabilities:{ tools:{} }, serverInfo:{name:'goal-tools', version:'2.0.0'}}
+          capabilities:{ tools:{} }, serverInfo:{name:'goal-tools', version:'3.0.0'}}
       }
       case 'ping': return {}
       case 'tools/list': return {tools}
@@ -44,7 +44,7 @@ export function serve(claude = false) {
           }
           const env = process.env
           const id = claude ? env.CLAUDE_SESSION_ID || args.session_id :
-            args.session_id ?? env.GOAL_SESSION_ID ?? env.CODEX_THREAD_ID ?? 'default'
+            args.session_id ?? env.GOAL_SESSION_ID ?? 'default'
           const workspace = (claude && env.CLAUDE_PROJECT_DIR) || env.GOAL_WORKSPACE || process.cwd()
           const goal = new GoalStateStore(workspace,id).run(tool.name.slice(5),args)
           return {content:[{type:'text',text:JSON.stringify({goal})}]}
@@ -54,7 +54,14 @@ export function serve(claude = false) {
     }
   }
   const send = message => process.stdout.write(JSON.stringify({jsonrpc:'2.0', ...message}) + '\n')
-  createInterface({input:process.stdin, crlfDelay:Infinity}).on('line',line => {
+  const lines = createInterface({input:process.stdin, crlfDelay:Infinity})
+  const close = () => lines.close()
+  lines.once('error', close)
+  process.stdout.once('error', close)
+  lines.once('close', () => {
+    process.stdin.destroy()
+  })
+  return lines.on('line',line => {
     let msg
     try { msg = JSON.parse(line) }
     catch { return send({id:null,error:{code:-32700,message:'Parse error'}}) }

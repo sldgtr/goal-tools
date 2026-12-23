@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { apply, name, inject } from '../adapters/dsh/index.mjs'
 
-function mock() {
+function mock(t) {
   const agent = { id:'one' }, tools = {}, states = new Map()
   let dispose, serial = 0
   const goals = {
@@ -23,12 +23,13 @@ function mock() {
   }
   apply({agents:{get:()=>agent},goals,tools:{register(t){ tools[t.name]=t }},effect(fn){ dispose=fn() }})
   const call = async (action,args={}) => JSON.parse((await tools['goal_'+action].execute(args,{agent})).message)
+  t.after(dispose)
   return {call,tools,agent,states,dispose}
 }
-test('Cordis metadata, schemas and all native transitions',async () => {
+test('Cordis metadata, schemas and all native transitions',async t => {
   assert.equal(name,'dsh-goal-tools')
   assert.deepEqual(inject,['agents','goals','tools'])
-  const {call,tools} = mock()
+  const {call,tools} = mock(t)
   assert.equal(Object.keys(tools).length,6)
   assert.doesNotMatch(JSON.stringify(tools),/minimum|anyOf|"type":\[/)
   assert.ok((await call('set',{objective:' ',max_rounds:0})).error)
@@ -48,8 +49,8 @@ test('Cordis metadata, schemas and all native transitions',async () => {
   assert.notEqual((await call('set',{objective:'fourth'})).goal.id,c.goal.id)
   assert.equal((await call('clear')).goal,null)
 })
-for (const mode of ['pause','clear','replace','edit','dispose','stale']) test('deadline '+mode,async () => {
-  const {call,agent,states,dispose} = mock()
+for (const mode of ['pause','clear','replace','edit','dispose','stale']) test('deadline '+mode,async t => {
+  const {call,agent,states,dispose} = mock(t)
   await call('set',{objective:'first',max_minutes:0.0003,on_deadline:mode==='pause'?'pause':'clear'})
   if (mode==='replace') states.get(agent).id='new'
   if (mode==='edit') states.get(agent).revision++

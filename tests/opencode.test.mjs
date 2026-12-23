@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import plugin from '../index.js'
 
-test('native command delegation, lifecycle, exact replacement and cleanup',async ()=>{
+test('native command delegation, lifecycle, exact replacement and cleanup',async t=>{
   assert.equal(plugin.id,'goal-tools')
   const tools={},calls=[]
   let objective
@@ -15,6 +15,7 @@ test('native command delegation, lifecycle, exact replacement and cleanup',async
       calls.push(text)
       objective=text
     }}})
+  t.after(dispose)
   const call=(action,args={})=>tools['goal_'+action].execute(args,{sessionID:'s'})
   await assert.rejects(call('set',{objective:'clear'}))
   await call('set',{objective:'alpha',max_minutes:0.0004,on_deadline:'pause'})

@@ -1,0 +1,16 @@
+name: Feature request
+description: Describe a missing goal workflow
+body:
+  - type: input
+    id: host
+    attributes:
+      label: Agent, version, OS and Node version
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Workflow and desired outcome
+      description: Remove private paths, credentials and transcripts.
+    validations:
+      required: true

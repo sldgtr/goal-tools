@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "goal-tools": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/goal-tools-mcp.mjs"
+      ]
+    }
+  }
+}

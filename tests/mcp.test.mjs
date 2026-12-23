@@ -13,8 +13,9 @@ function fixture(t,client='codex') {
   const cwd=mkdtempSync(join(tmpdir(),'goal space-'))
   t.after(()=>rmSync(cwd,{recursive:true}))
   function run(file,input) {
-    const child=spawnSync(process.execPath,[join(root,client,file)],{cwd,input,encoding:'utf8',timeout:5000,
-      env:{...process.env,GOAL_WORKSPACE:cwd,CLAUDE_PROJECT_DIR:cwd,CLAUDE_SESSION_ID:''}})
+    const child=spawnSync(process.execPath,[join(root,client,file)],{cwd,input,encoding:'utf8',timeout:5000,killSignal:'SIGKILL',windowsHide:true,
+      env:{...process.env,GOAL_WORKSPACE:cwd,CLAUDE_PROJECT_DIR:cwd,CLAUDE_SESSION_ID:'',GOAL_VERIFY_CMD:''}})
+    assert.ifError(child.error)
     assert.equal(child.status,0,child.stderr)
     assert.equal(child.stderr,'')
     return child.stdout.trim()

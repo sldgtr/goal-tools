@@ -9,7 +9,7 @@ for (const name of ['codex','claude-code','opencode','dsh']) {
   cpSync(join(root,'adapters',name),out,{recursive:true})
   cpSync(join(root,'LICENSE'),join(out,'LICENSE'))
   const mcp = ['codex','claude-code'].includes(name)
-  for (const file of mcp ? ['goal','state','mcp'] : ['goal'])
+  for (const file of mcp ? ['goal','state','mcp','hook'] : ['goal'])
     cpSync(join(root,'packages/core',file+'.mjs'),join(out,'packages/core',file+'.mjs'))
   if (name === 'dsh') {
     cpSync(join(root,'tests/dsh-goal.test.mjs'),join(out,'tests/dsh-goal.test.mjs'))
