@@ -1,3 +1,4 @@
+# Replace the example path with the absolute path to your local checkout.
 [mcp_servers.goal-tools]
-command = "npx"
-args = ["-y", "@sldgtr/goal-tools@3.0.0", "mcp"]
+command = "node"
+args = ["/absolute/path/to/goal-tools/bin/goal-tools.mjs", "mcp"]

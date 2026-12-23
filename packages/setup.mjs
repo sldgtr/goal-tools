@@ -2,23 +2,30 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkS
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const source = path => readFileSync(new URL('../adapters/'+path,import.meta.url),'utf8')
 const hash = text => createHash('sha256').update(text).digest('hex')
-const pkg = '@sldgtr/goal-tools@3.0.0'
-const server = {command:'npx',args:['-y',pkg,'mcp']}
+const cli = new URL('../bin/goal-tools.mjs', import.meta.url)
+const server = {command:process.execPath,args:[fileURLToPath(cli),'mcp']}
 const mcp = {'goal-tools':server}
 const skill = source('codex/SKILL.md')
 const rule = skill.replace(/^---[\s\S]*?---\s*/, '')
 const agents = ['codex','claude','cursor','gemini','antigravity','windsurf','cline','roo','opencode','dsh']
 
+// Shell hooks receive only a base64url argument, never a raw checkout path.
+// With node -e this argument occupies argv[1], like a script filename.
+function hookCommand(client) {
+  const entry = Buffer.from(cli.href).toString('base64url')
+  return `node -e "import(Buffer.from(process.argv[1],'base64url').toString())" -- ${entry} hook ${client}`
+}
+
 function commands(client, events) {
-  const command = 'npx -y '+pkg+' hook '+client
+  const command = hookCommand(client)
   return Object.fromEntries(events.map(event => [event,[{
     ...(event === 'SessionStart' ? {matcher:'compact|resume'} : {}),
     hooks:[{type:'command',command,timeout:client === 'gemini' ? 10000 : 10,
-      ...(client === 'codex' ? {commandWindows:command.replace('npx ','npx.cmd ')} : {})}]
+      ...(client === 'codex' ? {commandWindows:command} : {})}]
   }]]))
 }
 
@@ -100,7 +107,8 @@ export function setup({agent,global,project,apply,uninstall}) {
       case 'codex':
         add('.codex/hooks.json',{hooks:commands(name,['Stop','SubagentStop','SessionStart'])})
         add('.codex/config.toml', old => {
-          const block = source('codex/config.toml.example').trim()
+          const toml = value => JSON.stringify(value).replaceAll('\x7f','\\u007f')
+          const block = `[mcp_servers.goal-tools]\ncommand = ${toml(server.command)}\nargs = ${toml(server.args)}`
           if (old.includes(block)) return old
           if (/^\s*\[\s*mcp_servers\s*\.\s*["']?goal-tools/m.test(old)) throw Error('Review existing Codex MCP table')
           return old.trimEnd()+(old ? '\n\n' : '')+block+'\n'
@@ -114,7 +122,7 @@ export function setup({agent,global,project,apply,uninstall}) {
         break
       case 'cursor':
         add('.cursor/mcp.json',{mcpServers:mcp})
-        add('.cursor/hooks.json',{version:1,hooks:{stop:[{command:'npx -y '+pkg+' hook cursor'}]}})
+        add('.cursor/hooks.json',{version:1,hooks:{stop:[{command:hookCommand(name)}]}})
         add('.cursor/rules/goal-tools.mdc','---\nalwaysApply: true\n---\n'+rule)
         break
       case 'gemini':

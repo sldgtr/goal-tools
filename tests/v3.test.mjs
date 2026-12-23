@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -117,4 +117,45 @@ test('a hook releases an open stdin pipe without waiting forever', {timeout:8000
   const [code] = await once(child,'close')
   assert.equal(code,0)
   assert.deepEqual(JSON.parse(output),{})
+})
+
+test('generated MCP and hooks run local code from a shell-sensitive checkout', t => {
+  const {cwd,state} = fixture(t)
+  const root = join(cwd,"工具 & $(echo injected) ' %PATH% ! #")
+  for (const dir of ['bin','packages','adapters'])
+    cpSync(new URL('../'+dir+'/',import.meta.url),join(root,dir),{recursive:true})
+  const cli = join(root,'bin','goal-tools.mjs')
+  const options = {cwd,encoding:'utf8',timeout:5000,windowsHide:true,
+    env:{...process.env,HOME:cwd,USERPROFILE:cwd,GOAL_WORKSPACE:cwd,GOAL_SESSION_ID:'default'}}
+  function output(child) {
+    assert.ifError(child.error)
+    assert.equal(child.status,0,child.stderr)
+    return child.stdout
+  }
+  output(spawnSync(process.execPath,[cli,'setup','--agent','all','--apply'],options))
+  const read = file => readFileSync(join(cwd,file),'utf8')
+  const json = file => JSON.parse(read(file))
+  const server = json('.mcp.json').mcpServers['goal-tools']
+  assert.deepEqual(server,{command:process.execPath,args:[cli,'mcp']})
+  for (const file of ['.cursor/mcp.json','.gemini/settings.json','.agents/mcp_config.json',
+    '.windsurf/mcp_config.json','.cline/cline_mcp_settings.json','.roo/mcp.json'])
+    assert.deepEqual(json(file).mcpServers['goal-tools'],server)
+  const toml = read('.codex/config.toml')
+  assert.ok(toml.includes('command = '+JSON.stringify(server.command)))
+  assert.ok(toml.includes('args = '+JSON.stringify(server.args)))
+  const input = JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})+'\n'
+  const response = output(spawnSync(server.command,server.args,{...options,input}))
+  assert.ok(JSON.parse(response).result.tools.some(tool => tool.name === 'goal_status'))
+  for (const [file,event,key] of [
+    ['.codex/hooks.json','Stop','decision'],['.claude/settings.json','Stop','decision'],
+    ['.gemini/settings.json','AfterAgent','decision'],['.cursor/hooks.json','stop','followup_message']
+  ]) {
+    state.run('set',{objective:'local test'})
+    const entry = json(file).hooks[event][0]
+    const hook = entry.hooks?.[0] ?? entry
+    const command = process.platform === 'win32' ? hook.commandWindows ?? hook.command : hook.command
+    assert.doesNotMatch(command,/npx|echo injected|%PATH%/)
+    const result = output(spawnSync(command,{...options,shell:true,input:JSON.stringify({hook_event_name:event})}))
+    assert.ok(JSON.parse(result)[key])
+  }
 })

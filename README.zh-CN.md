@@ -18,15 +18,17 @@ node bin/goal-tools.mjs --help
 
 ## 快速上手
 
-在可信项目根目录预览变更，确认后再应用。只用一家客户端时，把 all 换成下表的安装参数。
+切换到可信的目标项目根目录，把下方路径换成刚克隆的 CLI 绝对路径，保留引号。第一条只预览，确认后再执行第二条。只用一个客户端时，把 all 换成下表的安装参数。
 
 ```sh
-npx @sldgtr/goal-tools setup --agent all
-npx @sldgtr/goal-tools setup --agent all --apply
-npx @sldgtr/goal-tools set "修复解析器测试失败" --max-minutes 30 --max-rounds 10
+node "/path/to/goal-tools/bin/goal-tools.mjs" setup --agent all
+node "/path/to/goal-tools/bin/goal-tools.mjs" setup --agent all --apply
+node "/path/to/goal-tools/bin/goal-tools.mjs" set "修复解析器测试失败" --max-minutes 30 --max-rounds 10
 ```
 
-重启客户端，审核钩子并启用 MCP，然后让助手读取 goal_status 开工。生成的命令固定使用对应 npm 版本。尚未发布时可直接运行 `node bin/goal-tools.mjs`，或执行 `npm run build` 后加载 dist 下的独立插件。
+重启客户端，审核钩子并启用 MCP，然后让助手读取 goal_status。MCP 和钩子直接运行本地源码，无需从 npm 下载 Goal Tools。请确保客户端能在 PATH 中找到 Node.js 20+。配置与本机路径绑定，移动源码或更换 Node 路径前请先卸载，之后重新安装。执行 `npm run build` 可在 dist 下生成独立插件。
+
+npm 发布暂缓。`server.json.example` 仅供将来注册 MCP 服务时参考，请勿作为客户端配置导入。
 
 | 客户端 | 安装参数 | 续跑与恢复能力 |
 | --- | --- | --- |
@@ -51,7 +53,7 @@ npx @sldgtr/goal-tools set "修复解析器测试失败" --max-minutes 30 --max-
 
 ## 接入细节
 
-- goal-tools-mcp 和 goal-tools mcp 都使用标准输入输出。MCP 支持 goal_set、goal_status、goal_checkpoint、goal_pause、goal_resume、goal_complete、goal_clear。检查点传 progress 和可选的 evidence。共享目标请省略 session_id。需要隔离时，在终端、服务和钩子中设置相同的 GOAL_WORKSPACE 和 GOAL_SESSION_ID。Codex 子代理只检查以自身 agent_id 命名的目标。压缩后恢复最近五条检查点。
+- 在源码目录运行 `node bin/goal-tools.mjs mcp` 可启动标准输入输出服务。MCP 支持 goal_set、goal_status、goal_checkpoint、goal_pause、goal_resume、goal_complete、goal_clear。检查点传 progress 和可选的 evidence。共享目标请省略 session_id。需要隔离时，在终端、服务和钩子中设置相同的 GOAL_WORKSPACE 和 GOAL_SESSION_ID。Codex 子代理只检查以自身 agent_id 命名的目标。压缩后恢复最近五条检查点。
 - .goal-tools/ 保存明文状态，请勿提交。崩溃后若残留 state.json.lock，先确认没有写入进程，再移除空锁目录。
 - 独立插件和直接安装二选一，避免重复触发。独立 Claude 插件使用技能传入的会话编号。OpenCode 与 DSH 的原生目标独立于终端状态，宿主决定续跑，卸载后内存计时器失效。DSH 需要启用原生目标服务，再按[插件说明](adapters/dsh/README.md)加载 .dsh/plugins/dsh-goal-tools。
 - 本地验证运行 `npm test`、`npm run build` 和 `npm pack --dry-run`。原生客户端测试使用模拟宿主。

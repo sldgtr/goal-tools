@@ -18,15 +18,17 @@ node bin/goal-tools.mjs --help
 
 ## Quick start
 
-From a trusted project root, preview the files first. Replace `all` with one agent name for a smaller install.
+Switch to your trusted target project root. Replace the quoted path with the absolute CLI path in your clone. Review the first command’s preview before applying. Replace all with one agent name for a smaller install.
 
 ```sh
-npx @sldgtr/goal-tools setup --agent all
-npx @sldgtr/goal-tools setup --agent all --apply
-npx @sldgtr/goal-tools set "Fix the failing parser test" --max-minutes 30 --max-rounds 10
+node "/path/to/goal-tools/bin/goal-tools.mjs" setup --agent all
+node "/path/to/goal-tools/bin/goal-tools.mjs" setup --agent all --apply
+node "/path/to/goal-tools/bin/goal-tools.mjs" set "Fix the failing parser test" --max-minutes 30 --max-rounds 10
 ```
 
-Restart the client, approve its MCP server and review any hook trust prompts. Ask it to check `goal_status` and work on the goal. Setup pins the npm version. For an unpublished checkout, run `npm run build` and load a standalone adapter from `dist/`, or use `node bin/goal-tools.mjs` to test the CLI.
+Restart the client, review hook permissions, enable MCP and ask for goal_status. MCP and hooks run local source without fetching Goal Tools from npm. Keep Node.js 20+ on the client’s PATH. Settings are machine-specific. Uninstall before moving the clone or Node executable, then rerun setup. For standalone plugins run `npm run build` and load from dist/.
+
+npm publication is on hold. `server.json.example` is a future MCP registry submission template. Do not import it as client configuration.
 
 | Agent | Setup target | Continuation and recovery |
 | --- | --- | --- |
@@ -45,13 +47,13 @@ Project scope is the default. `--global` uses home paths, including ~/.codex/con
 
 The workspace store counts consecutive stop attempts. With `--max-stagnant-stops 3`, two attempts request more work. The third pauses the goal and releases the terminal. Only a new, distinct checkpoint progress string resets this counter during work. A checkpoint or a blocked stop costs one round. Set a hard round limit too, since a model can reword progress. Missing, locked or invalid state allows exit. Hooks cannot interrupt a running tool.
 
-`--ends-at` accepts an ISO timestamp with timezone instead of minutes, up to seven days ahead. Expiry clears the goal unless you select `--on-deadline pause`. Time is checked on calls and hooks. Pause cancels the deadline. Resume resets stagnation and retains consumed rounds. Use `status`, `pause`, `resume`, `complete`, `clear` or `doctor` after the package name. Doctor checks local state and lock access.
+`--ends-at` accepts an ISO timestamp with timezone instead of minutes, up to seven days ahead. Expiry clears the goal unless you select `--on-deadline pause`. Time is checked on calls and hooks. Pause cancels the deadline. Resume resets stagnation and retains consumed rounds. Use `status`, `pause`, `resume`, `complete`, `clear` or `doctor` after the quoted CLI path. Doctor checks local state and lock access.
 
 For a deterministic gate, pass `--verify-cmd "npm test"` to both `set` and `complete`, or supply `GOAL_VERIFY_CMD` in the trusted CLI/MCP environment. Only a matching command with exit code zero permits completion. The store saves a digest. The shell timeout is 30 seconds. Never enable a verifier for untrusted code. See [Security](SECURITY.md).
 
 ## Integration notes
 
-- `goal-tools-mcp` and `goal-tools mcp` serve stdio. Call goal_set, goal_status, goal_checkpoint (progress and optional evidence), goal_pause, goal_resume, goal_complete or goal_clear. Do not pass session_id for the shared workspace goal. Use the same GOAL_WORKSPACE and GOAL_SESSION_ID in CLI, server and hook for isolation. Codex subagents only affect goals keyed by their agent_id. Compact recovery includes the latest five checkpoints.
+- `node bin/goal-tools.mjs mcp` serves stdio from the checkout. Call goal_set, goal_status, goal_checkpoint (progress and optional evidence), goal_pause, goal_resume, goal_complete or goal_clear. Do not pass session_id for the shared workspace goal. Use the same GOAL_WORKSPACE and GOAL_SESSION_ID in CLI, server and hook for isolation. Codex subagents only affect goals keyed by their agent_id. Compact recovery includes the latest five checkpoints.
 - Keep plaintext .goal-tools/ out of Git. If state.json.lock remains after a crash, confirm no writer is active before removing the empty lock directory.
 - Use either setup or the standalone Codex/Claude plugin, to avoid duplicate hooks. Standalone Claude uses the session ID from its skill. Native OpenCode and DSH goals are separate from the CLI store. Their hosts control continuation, and deadline timers disappear on unload. Enable the [DSH bundle](adapters/dsh/README.en.md) from .dsh/plugins/dsh-goal-tools with the native goal service enabled.
 - Run `npm test`, `npm run build` and `npm pack --dry-run` for local checks. Native hosts are mocked in tests.
