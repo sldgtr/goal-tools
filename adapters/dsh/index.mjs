@@ -9,24 +9,45 @@ export function apply(ctx) {
   const goals = ctx.goals
   if (!goals) throw Error('Enable @deepseek-ai/dsh-goal in this profile')
   const timers = new Deadlines()
-  ctx.effect(() => () => timers.dispose())
+  let disposed = false
+  ctx.effect(() => () => {
+    disposed = true
+    timers.dispose()
+  })
 
   async function run(action, input, agent) {
     if (!agent) throw Error('A live agent is required')
     const key = agent.id ?? agent
+    const previous = timers.entries.get(key)
     let goal = await goals.get(agent)
     if (action === 'set') {
       const { objective, deadline, max_rounds } = validateGoal(input)
       const spec = { objective }
       if (max_rounds !== undefined) spec.maxGoalRounds = max_rounds
-      if (goal?.phase === 'active' && goal.roundsStarted < (max_rounds ?? goal.maxGoalRounds)) {
-        await goals.edit(agent, reference(goal), spec)
+      let written
+      if (!goal || goal.phase === 'complete') {
+        // Native create can replace a completed goal in one durable change.
+        written = await goals.create(agent, spec)
+      } else if (goal.phase !== 'active') {
+        throw Error('Goal is ' + goal.phase + '. Use goal_resume to continue it, or goal_clear then goal_set only if discarding it is intended.')
+      } else if (goal.roundsStarted >= (max_rounds ?? goal.maxGoalRounds)) {
+        throw Error('Retry goal_set with max_rounds greater than ' + goal.roundsStarted + ' to preserve rounds, or explicitly goal_clear before starting over.')
       } else {
-        if (goal) await goals.clear(agent, reference(goal))
-        await goals.create(agent, spec)
+        written = await goals.edit(agent, reference(goal), spec)
       }
+
+      // Only the mutation result identifies our write. A later read may be another set.
+      const ref = reference(written)
+      let observed = timers.entries.get(key)
       goal = await goals.get(agent)
-      const ref = reference(goal)
+      // The old deadline may have expired during this read. Confirm the native
+      // revision again before replacing any timer whose ownership changed.
+      if (!disposed && observed !== timers.entries.get(key)) {
+        observed = timers.entries.get(key)
+        goal = await goals.get(agent)
+      }
+      if (disposed || !matches(goal, ref) || observed !== timers.entries.get(key))
+        throw Error('Goal changed or plugin unloaded during goal_set. Check goal_status before retrying.')
       timers.arm(key, deadline, ref, async current => {
         const live = await goals.get(agent)
         if (current() && matches(live, ref)) await goals[deadline.action](agent, reference(live))
@@ -34,18 +55,18 @@ export function apply(ctx) {
     } else if (action !== 'status') {
       if (!goal) throw Error('No current goal')
       await goals[action](agent, reference(goal))
-      timers.cancel(key)
+      if (previous === timers.entries.get(key)) timers.cancel(key)
       goal = await goals.get(agent)
     }
     const entry = timers.entries.get(key)
-    if (entry && !matches(goal,entry.identity)) timers.cancel(key)
-    return { goal: goal ?? null, deadline: timers.entries.get(key)?.deadline ?? null }
+    const valid = entry && matches(goal, entry.identity)
+    return { goal: goal ?? null, deadline: valid ? entry.deadline : null }
   }
 
   for (const action of ['set','status','pause','resume','complete','clear']) {
     ctx.tools.register({
       name: 'goal_' + action,
-      description: action === 'set' ? 'Set or replace a native goal with optional deadline and round limit.' :
+      description: action === 'set' ? 'Create a goal or edit an active one with optional deadline and round limit. Only completed goals can be replaced directly.' :
         action + ' the current native goal. Status includes its scheduled deadline.',
       parameters: action === 'set' ? schema(fields,['objective']) : schema(),
       output: {

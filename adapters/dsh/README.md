@@ -10,6 +10,6 @@
 {"objective":"修复导入并通过回归测试","max_rounds":6,"max_minutes":30,"on_deadline":"pause"}
 ```
 
-用上述参数调用 `goal_set`。也可将 max_minutes 换成带时区的 ISO 时间 ends_at，期限不超过七天。默认到期清除。活动目标优先原地编辑，保留已用轮次。暂停、阻塞、完成或轮次用尽时清除重建。清除与创建是两次宿主调用，后者失败时需重新设置目标。
+用上述参数调用 `goal_set`。也可将 max_minutes 换成带时区的 ISO 时间 ends_at，期限不超过七天。默认到期清除。活动目标原地编辑，保留已用轮次，max_rounds 必须大于已用轮次。已完成的目标由宿主直接创建新目标替换。暂停或阻塞时保留原目标，可用 goal_resume 继续。只有确定要放弃原目标时才先调用 goal_clear 再调用 goal_set，清除后创建失败无法恢复。
 
 `goal_pause` 暂停，`goal_resume` 恢复，`goal_complete` 完成，`goal_clear` 清除。手动操作会撤销计时器。到期前核对目标 ID 和版本，避免操作已替换的目标。宿主重启、插件卸载、智能体失效或外部编辑都会使原期限失效。用 `node --test` 运行模拟宿主测试。
